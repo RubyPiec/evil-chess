@@ -28,6 +28,8 @@ function initPositionBuffer(gl) {
   // operations to from here out.
   gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
 
+  let angle = -Date.now()/10000+Math.sin(Date.now()/2000)
+  
   // Now create an array of positions for the square.
   const positions = [
     ...rotateCoords([1.0, 1.0], angle), 

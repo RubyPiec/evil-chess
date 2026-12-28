@@ -1,12 +1,15 @@
 /*
 TUTORIAL FOLLOWED FROM
 https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Tutorial
+      AND
+https://webglfundamentals.org/webgl/lessons/webgl-fundamentals.html
 */
 
 import { initBuffers } from "./init-buffers.js";
 import { drawScene } from "./draw-scene.js";
 
 main();
+setInterval(main, 50)
 
 function main() {
     const vsSource = `
