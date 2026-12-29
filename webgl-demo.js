@@ -9,22 +9,33 @@ import { initBuffers } from "./init-buffers.js";
 import { drawScene } from "./draw-scene.js";
 
 main();
-setInterval(main, 50)
+
+let squareRotation = 0.0;
+let zPos = -6.0;
+let deltaTime = 0;
 
 function main() {
     const vsSource = `
-        attribute vec4 aVertexPosition;
-        uniform mat4 uModelViewMatrix;
-        uniform mat4 uProjectionMatrix;
-        void main() {
+      attribute vec4 aVertexPosition;
+      attribute vec4 aVertexColor;
+
+      uniform mat4 uModelViewMatrix;
+      uniform mat4 uProjectionMatrix;
+
+      varying lowp vec4 vColor;
+
+      void main(void) {
         gl_Position = uProjectionMatrix * uModelViewMatrix * aVertexPosition;
-        }
+        vColor = aVertexColor;
+      }
     `;
     const fsSource = `
-        void main() {
-        gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0);
+        varying lowp vec4 vColor;
+
+        void main(void) {
+          gl_FragColor = vColor;
         }
-    `;
+      `;
     const canvas = document.querySelector("#gl-canvas");
     // Initialize the GL context
     const gl = canvas.getContext("webgl");
@@ -47,17 +58,19 @@ function main() {
     const shaderProgram = initShaderProgram(gl, vsSource, fsSource);
 
     // Collect all the info needed to use the shader program.
-    // Look up which attribute our shader program is using
-    // for aVertexPosition and look up uniform locations.
+    // Look up which attributes our shader program is using
+    // for aVertexPosition, aVertexColor and also
+    // look up uniform locations.
     const programInfo = {
-    program: shaderProgram,
-    attribLocations: {
+      program: shaderProgram,
+      attribLocations: {
         vertexPosition: gl.getAttribLocation(shaderProgram, "aVertexPosition"),
-    },
-    uniformLocations: {
+        vertexColor: gl.getAttribLocation(shaderProgram, "aVertexColor"),
+      },
+      uniformLocations: {
         projectionMatrix: gl.getUniformLocation(shaderProgram, "uProjectionMatrix"),
         modelViewMatrix: gl.getUniformLocation(shaderProgram, "uModelViewMatrix"),
-    },
+      },
     };
     
     // Here's where we call the routine that builds all the
@@ -66,6 +79,21 @@ function main() {
 
     // Draw the scene
     drawScene(gl, programInfo, buffers);
+
+    let then = 0;
+
+    // Draw the scene repeatedly
+    function render(now) {
+      now *= 0.001; // convert to seconds
+      deltaTime = now - then;
+      then = now;
+
+      drawScene(gl, programInfo, buffers, squareRotation, zPos);
+      squareRotation += deltaTime;
+
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
 }
 
 //
