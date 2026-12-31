@@ -44,11 +44,16 @@ let pieces = {
     },
     "k": {
         "name": "K",
-        "path": "",
+        "path": "king",
         "texture": new Image()
     },
     "q": {
         "name": "Q",
+        "path": "queen",
+        "texture": new Image()
+    },
+    "a": {
+        "name": "A",
         "path": "",
         "texture": new Image()
     }
@@ -138,8 +143,22 @@ let holding = false
 let allowedSquares = []
 
 function isOccupied(x,y){
+    if(y >= height || x >= width || y < 0 || x < 0){
+        return
+    }
     return board[y][x]!=null
 }
+
+function addAllow(x,y,ogPiece){
+    if(y >= height || x >= width || y < 0 || x < 0){
+        return
+    }
+    if(!isWhite(ogPiece)==isWhite(board[y][x]) || board[y][x]==null){
+        allowedSquares.push(JSON.stringify([x,y])) // stringifying allows for comparing later
+    }
+}
+
+let hasKingMoved = false
 
 canvas.addEventListener('mousedown', function(event){
     holding = true
@@ -147,42 +166,37 @@ canvas.addEventListener('mousedown', function(event){
 
     const clickCoords = [event.clientX, event.clientY]
     lastClickedSquare = coordsToSquare(clickCoords)
-    lastClickedPiece =  board[lastClickedSquare[1]][lastClickedSquare[0]]
+    lastClickedPiece  = board[lastClickedSquare[1]][lastClickedSquare[0]]
 
     // determine allowed squares for this piece
     // Pawn
     if(lastClickedPiece.toLowerCase()=='p'){
         if(isWhite(lastClickedPiece)){
-            if(lastClickedSquare[1]==6){
-                // stringifying allows for comparing later
-                if(!isOccupied(lastClickedSquare[0], lastClickedSquare[1]-2)){
-                    allowedSquares.push(JSON.stringify([lastClickedSquare[0], lastClickedSquare[1]-2]))
-                }
-            }
             if(!isOccupied(lastClickedSquare[0], lastClickedSquare[1]-1)){
-                allowedSquares.push(JSON.stringify([lastClickedSquare[0], lastClickedSquare[1]-1]))
+                if(lastClickedSquare[1]==6){
+                    if(!isOccupied(lastClickedSquare[0], lastClickedSquare[1]-2)){
+                        addAllow(lastClickedSquare[0], lastClickedSquare[1]-2, lastClickedPiece)
+                    }
+                }
+                addAllow(lastClickedSquare[0], lastClickedSquare[1]-1, lastClickedPiece)
             }
             for(let i of [-1, 1]){
                 if(isOccupied(lastClickedSquare[0]+i,lastClickedSquare[1]-1)){
-                    if(!isWhite(board[lastClickedSquare[1]-1][lastClickedSquare[0]+i])){
-                        allowedSquares.push(JSON.stringify([lastClickedSquare[0]+i, lastClickedSquare[1]-1]))
-                    }
+                    addAllow(lastClickedSquare[0]+i, lastClickedSquare[1]-1, lastClickedPiece)
                 }
             }
         } else{
-            if(lastClickedSquare[1]==1){
-                if(!isOccupied(lastClickedSquare[0], lastClickedSquare[1]+2)){
-                    allowedSquares.push(JSON.stringify([lastClickedSquare[0], lastClickedSquare[1]+2]))
-                }
-            }
             if(!isOccupied(lastClickedSquare[0], lastClickedSquare[1]+1)){
-                allowedSquares.push(JSON.stringify([lastClickedSquare[0], lastClickedSquare[1]+1]))
+                if(lastClickedSquare[1]==1){
+                    if(!isOccupied(lastClickedSquare[0], lastClickedSquare[1]+2)){
+                        addAllow(lastClickedSquare[0], lastClickedSquare[1]+2, lastClickedPiece)
+                    }
+                }
+                addAllow(lastClickedSquare[0], lastClickedSquare[1]+1, lastClickedPiece)
             }
             for(let i of [-1, 1]){
                 if(isOccupied(lastClickedSquare[0]+i,lastClickedSquare[1]+1)){
-                    if(isWhite(board[lastClickedSquare[1]+1][lastClickedSquare[0]+i])){
-                        allowedSquares.push(JSON.stringify([lastClickedSquare[0]+i, lastClickedSquare[1]+1]))
-                    }
+                    addAllow(lastClickedSquare[0]+i, lastClickedSquare[1]+1, lastClickedPiece)
                 }
             }
         }
@@ -192,8 +206,82 @@ canvas.addEventListener('mousedown', function(event){
     if(lastClickedPiece.toLowerCase()=='n'){
         for(let i of [-2, -1, 1, 2]){
             // black magic honestly
-            allowedSquares.push(JSON.stringify([lastClickedSquare[0]+i, lastClickedSquare[1]+3-Math.abs(i)]))
-            allowedSquares.push(JSON.stringify([lastClickedSquare[0]-i, lastClickedSquare[1]-3+Math.abs(i)]))
+            addAllow(lastClickedSquare[0]+i, lastClickedSquare[1]+3-Math.abs(i), lastClickedPiece)
+            addAllow(lastClickedSquare[0]-i, lastClickedSquare[1]-3+Math.abs(i), lastClickedPiece)
+        }
+    }
+
+    // Bishop (or queen)
+    if(lastClickedPiece.toLowerCase()=='b' || lastClickedPiece.toLowerCase()=='q'){
+        let hasStopped = [false, false, false, false]
+        for(let i=1;i<=7;i++){
+            if(!hasStopped[0]){
+                addAllow(lastClickedSquare[0]+i, lastClickedSquare[1]+i, lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0]+i, lastClickedSquare[1]+i)){
+                    hasStopped[0] = true
+                }
+            }
+            if(!hasStopped[1]){
+                addAllow(lastClickedSquare[0]-i, lastClickedSquare[1]+i, lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0]-i, lastClickedSquare[1]+i)){
+                    hasStopped[1] = true
+                }
+            }
+            if(!hasStopped[2]){
+                addAllow(lastClickedSquare[0]+i, lastClickedSquare[1]-i, lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0]+i, lastClickedSquare[1]-i)){
+                    hasStopped[2] = true
+                }
+            }
+            if(!hasStopped[3]){
+                addAllow(lastClickedSquare[0]-i, lastClickedSquare[1]-i, lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0]-i, lastClickedSquare[1]-i)){
+                    hasStopped[3] = true
+                }
+            }
+        }
+    }
+
+    // Rook (or queen)
+    if(lastClickedPiece.toLowerCase()=='r' || lastClickedPiece.toLowerCase()=='q'){
+        let hasStopped = [false, false, false, false]
+        for(let i=1;i<=7;i++){
+            if(!hasStopped[0]){
+                addAllow(lastClickedSquare[0], lastClickedSquare[1]+i, lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0], lastClickedSquare[1]+i)){
+                    hasStopped[0] = true
+                }
+            }
+            if(!hasStopped[1]){
+                addAllow(lastClickedSquare[0], lastClickedSquare[1]-i, lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0], lastClickedSquare[1]-i)){
+                    hasStopped[1] = true
+                }
+            }
+            if(!hasStopped[2]){
+                addAllow(lastClickedSquare[0]+i, lastClickedSquare[1], lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0]+i, lastClickedSquare[1])){
+                    hasStopped[2] = true
+                }
+            }
+            if(!hasStopped[3]){
+                addAllow(lastClickedSquare[0]-i, lastClickedSquare[1], lastClickedPiece)
+                if(isOccupied(lastClickedSquare[0]-i, lastClickedSquare[1])){
+                    hasStopped[3] = true
+                }
+            }
+        }
+    }
+
+    // King
+    if(lastClickedPiece.toLowerCase()=='k'){
+        for(let i=0; i<9; i++){
+            addAllow(lastClickedSquare[0]+i%3-1, Math.floor(lastClickedSquare[1]+i/3)-1, lastClickedPiece)
+        }
+
+        //Castling
+        if(!hasKingMoved && !isOccupied(lastClickedSquare[0]-1, lastClickedSquare[1]) && !isOccupied(lastClickedSquare[0]-2, lastClickedSquare[1]) && !isOccupied(lastClickedSquare[0]-3, lastClickedSquare[1])){
+            addAllow(lastClickedSquare[0]-2, lastClickedSquare[1], lastClickedPiece)
         }
     }
 })
@@ -203,10 +291,15 @@ canvas.addEventListener('mouseup', function(event){
     // drop piece if it is being held
     const clickCoords = [event.clientX, event.clientY]
     lastReleasedSquare = coordsToSquare(clickCoords)
-    console.log(lastClickedSquare, lastReleasedSquare)
+    // console.log(lastClickedSquare, lastReleasedSquare)
 
-    board[lastClickedSquare[1]][lastClickedSquare[0]] = null
-    board[lastReleasedSquare[1]][lastReleasedSquare[0]] = lastClickedPiece
+    if(JSON.stringify(lastClickedSquare)!=JSON.stringify(lastReleasedSquare) && allowedSquares.includes(JSON.stringify(lastReleasedSquare))){
+        board[lastClickedSquare[1]][lastClickedSquare[0]] = null
+        board[lastReleasedSquare[1]][lastReleasedSquare[0]] = lastClickedPiece
+        if(lastClickedPiece.toLowerCase()=='k'){
+            hasKingMoved = true
+        }
+    }
 })
 
 init()
