@@ -1,6 +1,6 @@
 # ~~Evil~~ Chess
 
-It's just chess, actually. Making chess is hard.
+It's just chess, actually. Making chess is hard.<br>Made entirely with the base JS canvas for [Mipmap](https://mipmap.hackclub.com)
 
 # Features!
 
