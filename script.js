@@ -2,6 +2,7 @@ const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
 let squareSize = 75
+let imageSize = 48
 let width = 8;
 let height = 8;
 
@@ -121,17 +122,17 @@ function draw(){
             }
             if(pieces[piece.toLowerCase()]["texture"]){
                 try{
-                    ctx.drawImage(pieces[piece.toLowerCase()]["texture"],squareSize*x+squareSize/2-24, squareSize*y+squareSize/2-24, 48, 48)
+                    ctx.drawImage(pieces[piece.toLowerCase()]["texture"],squareSize*x+squareSize/2-imageSize/2, squareSize*y+squareSize/2-imageSize/2, imageSize, imageSize)
                 } catch(err){
                     console.log(err)
-                    ctx.font = "48px serif"
+                    ctx.font = imageSize+"px serif"
                     ctx.fillStyle = "red"
-                    ctx.fillText(piece, squareSize*x+squareSize/2-24, squareSize*y+squareSize/2+24)
+                    ctx.fillText(piece, squareSize*x+squareSize/2-imageSize/2, squareSize*y+squareSize/2+imageSize/2)
                 }
             } else{
-                ctx.font = "48px serif"
+                ctx.font = imageSize+"px serif"
                 ctx.fillStyle = "red"
-                ctx.fillText(piece, squareSize*x+squareSize/2-24, squareSize*y+squareSize/2+24)
+                ctx.fillText(piece, squareSize*x+squareSize/2-imageSize/2, squareSize*y+squareSize/2+imageSize/2)
             }
         }
 
@@ -144,6 +145,27 @@ function draw(){
                 ctx.fill()
                 ctx.stroke()
             }
+        }
+    }
+
+    ctx.filter = 'invert(0)'
+
+    // Add promotion popup if promoting is being attempted
+    if(isPromoting){
+        let anchorY = squareSize*(height-5);
+        ctx.fillStyle = "rgba(255, 232, 104, 0.8)"
+        if(isPromoting[1]==0){
+            anchorY = squareSize*0.5
+        }
+        ctx.fillRect((isPromoting[0]+1.5)*squareSize,anchorY,squareSize*1.5,squareSize*4.5)
+        if(isPromoting[1]==7){
+            ctx.filter = 'invert(1)'
+        }
+        let index = 0
+        initialHitbox = [(isPromoting[0]+1.5+1.5/2)*squareSize-imageSize/2, anchorY+squareSize*0.25]
+        for(piece of ["q", "r", "b", "n"]){
+            ctx.drawImage(pieces[piece]["texture"],initialHitbox[0], initialHitbox[1]+squareSize*index, imageSize, imageSize)
+            index++
         }
     }
 
@@ -187,6 +209,13 @@ canvas.addEventListener('mousedown', function(event){
     lastClickedSquare = coordsToSquare(clickCoords)
     lastClickedPiece  = board[lastClickedSquare[1]][lastClickedSquare[0]]
 
+    if(isPromoting){
+        let selectionNumber = Math.floor((clickCoords[1]-initialHitbox[1])/squareSize)
+        console.log(selectionNumber)
+        //promote logic
+        return
+    }
+
     if(!lastClickedPiece){
         return
     }
@@ -211,9 +240,12 @@ canvas.addEventListener('mousedown', function(event){
 
             // En passant
             if(moveHistory.length>0){
-                if(moveHistory.at(-1).length == 2 && moveHistory.at(-1).at(1) == '5' && lastClickedSquare[1] == 3){ // verifies that this it's a just moved piece and both pieces are on row 5
+                if(moveHistory.at(-1).length == 2 && moveHistory.at(-1).at(1) == '5' && lastClickedSquare[1] == 3 && !moveHistory.includes(moveHistory.at(-1).at(0)+'6')){ // verifies that this it's a just moved piece and both pieces are on row 5 
                     if(moveHistory.at(-1).at(0).charCodeAt(0) - 97 - lastClickedSquare[0] == 1){ //why am i coding like this omfg
-                        console.log('holy en passant')
+                        addAllow(lastClickedSquare[0]+1, lastClickedSquare[1]-1, lastClickedPiece)
+                    }
+                    if(moveHistory.at(-1).at(0).charCodeAt(0) - 97 - lastClickedSquare[0] == -1){
+                        addAllow(lastClickedSquare[0]-1, lastClickedSquare[1]-1, lastClickedPiece)
                     }
                 }
             }
@@ -229,6 +261,18 @@ canvas.addEventListener('mousedown', function(event){
             for(let i of [-1, 1]){
                 if(isOccupied(lastClickedSquare[0]+i,lastClickedSquare[1]+1)){
                     addAllow(lastClickedSquare[0]+i, lastClickedSquare[1]+1, lastClickedPiece)
+                }
+            }
+
+            // En passant
+            if(moveHistory.length>0){
+                if(moveHistory.at(-1).length == 2 && moveHistory.at(-1).at(1) == '4' && lastClickedSquare[1] == 4 && !moveHistory.includes(moveHistory.at(-1).at(0)+'6')){ // verifies that this it's a just moved piece and both pieces are on row 5 
+                    if(moveHistory.at(-1).at(0).charCodeAt(0) - 97 - lastClickedSquare[0] == 1){
+                        addAllow(lastClickedSquare[0]+1, lastClickedSquare[1]+1, lastClickedPiece)
+                    }
+                    if(moveHistory.at(-1).at(0).charCodeAt(0) - 97 - lastClickedSquare[0] == -1){
+                        addAllow(lastClickedSquare[0]-1, lastClickedSquare[1]+1, lastClickedPiece)
+                    }
                 }
             }
         }
@@ -321,6 +365,9 @@ canvas.addEventListener('mousedown', function(event){
     }
 })
 
+let isPromoting = false
+let initialHitbox = [] //[startX, startY], for the first option (queen). end position can be found by adding imagesize to both values
+
 canvas.addEventListener('mouseup', function(event){
     holding = false
 
@@ -331,14 +378,26 @@ canvas.addEventListener('mouseup', function(event){
 
     if(JSON.stringify(lastClickedSquare)!=JSON.stringify(lastReleasedSquare) && allowedSquares.includes(JSON.stringify(lastReleasedSquare))){
         let wasCapture = (board[lastReleasedSquare[1]][lastReleasedSquare[0]] != null)
+        
+        // en passant logic
+        if(lastClickedPiece.toLowerCase() == 'p'){
+            if(lastClickedSquare[0]!=lastReleasedSquare[0] && !isOccupied(lastReleasedSquare[0], lastReleasedSquare[1])){
+                wasCapture = true
+                if(isWhite(lastClickedPiece)){
+                    board[lastReleasedSquare[1]+1][lastReleasedSquare[0]] = null
+                } else{
+                    board[lastReleasedSquare[1]-1][lastReleasedSquare[0]] = null
+                }
+            }
+        }
+
         board[lastClickedSquare[1]][lastClickedSquare[0]] = null
         board[lastReleasedSquare[1]][lastReleasedSquare[0]] = lastClickedPiece
 
         // TODO: ADD FILE TO PAWN!!!
-        let move = pieces[lastClickedPiece.toLowerCase()]["name"] + (wasCapture ? (lastClickedPiece.toLowerCase() == 'p' ? "!!x" : "x") : '') + String.fromCharCode(97+lastReleasedSquare[0]) + (8-lastReleasedSquare[1])
+        let move = pieces[lastClickedPiece.toLowerCase()]["name"] + (wasCapture ? (lastClickedPiece.toLowerCase() == 'p' ? (String.fromCharCode(97+lastClickedSquare[0]) + "x") : "x") : '') + String.fromCharCode(97+lastReleasedSquare[0]) + (8-lastReleasedSquare[1])
 
-        moveHistory.push(move)
-
+        // castling logic
         if(lastClickedPiece.toLowerCase()=='k'){
             hasKingMoved[isWhite(lastClickedPiece)] = true
             if(Math.abs(lastReleasedSquare[0]-lastClickedSquare[0])>1){ // If this move is a castle
@@ -350,7 +409,7 @@ canvas.addEventListener('mouseup', function(event){
                     } else{
                         board[lastReleasedSquare[1]][lastReleasedSquare[0]-1] = 'R'
                     }
-                    moveHistory.push('O-O')
+                    move = 'O-O'
                 } else{ //It has to be a queenside castle otherwise or they've done something beyond my comprehension which I sure hope isn't what happened
                     board[lastReleasedSquare[1]][lastReleasedSquare[0]-2] = null
                     if(isWhite(lastClickedPiece)){
@@ -358,11 +417,20 @@ canvas.addEventListener('mouseup', function(event){
                     } else{
                         board[lastReleasedSquare[1]][lastReleasedSquare[0]+1] = 'R'
                     }
-                    moveHistory.push('O-O-O')
+                    move = 'O-O-O'
                 }
             }
         }
+
+        // promotion logic
+        if(lastClickedPiece.toLowerCase() == 'p'){
+            if(lastReleasedSquare[1]==7 || lastReleasedSquare[1]==0){
+                isPromoting = [lastReleasedSquare[0], lastReleasedSquare[1]]
+            }
+        }
         
+        moveHistory.push(move)
+
         turnNumber++
     }
 })
